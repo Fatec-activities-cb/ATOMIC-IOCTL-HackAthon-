@@ -10,6 +10,10 @@ permissions:
   pages: write
   id-token: write
 
+# Repositório em SHA-256: força o git init do checkout a usar o mesmo formato.
+env:
+  GIT_DEFAULT_HASH: sha256
+
 concurrency:
   group: pages
   cancel-in-progress: false

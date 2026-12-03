@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Este repositório usa SHA-256 como formato de objeto do Git. Sem isso, o
+# actions/checkout inicializa um repositório SHA-1 e o fetch falha com
+# "mismatched algorithms".
+env:
+  GIT_DEFAULT_HASH: sha256
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
