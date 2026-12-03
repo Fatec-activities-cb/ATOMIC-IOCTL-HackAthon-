@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: node --check app.js
       - run: node --check lib.js
+      - run: node --input-type=module -e "const m = await import('./lib.js'); for (const name of ['CITIES', 'itu', 'ituClass', 'mock', 'inmet', 'toXlsx']) if (!(name in m)) throw new Error('Missing lib.js export: ' + name); if (!Object.keys(m.CITIES).length || m.mock('Piraju', m.CITIES.Piraju.farms[0], 7).length !== 7) throw new Error('Invalid lib.js data')"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"

@@ -13,9 +13,9 @@ const iso = d => d.toISOString().slice(0, 10)
 const seed = s => { let h = 1779033703 ^ s.length; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 3432918353); return () => (h = Math.imul(h ^ h >>> 15, 2246822507), ((h ^= h >>> 13) >>> 0) / 4294967296) }
 
 export function mock(city, farm, days) {
-  const r = seed(city + farm), out = []
+  const out = []
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 864e5), wet = r() > .6
+    const d = new Date(Date.now() - i * 864e5), r = seed(city + farm + iso(d)), wet = r() > .6
     const tmax = +(24 + r() * 11 - (wet ? 3 : 0)).toFixed(1), ur = Math.round(50 + r() * 40 + (wet ? 10 : 0))
     out.push({ data: iso(d), cidade: city, fazenda: farm, chuva: wet ? +(r() * 38).toFixed(1) : 0, tmax, ur: Math.min(ur, 98), itu: itu(tmax, Math.min(ur, 98)), origem: 'mock' })
   }
@@ -24,14 +24,20 @@ export function mock(city, farm, days) {
 
 // INMET: horário -> diário. Pode falhar por CORS; o app cai para mock.
 export async function inmet(st, city, farm, days) {
-  const f = iso(new Date()), i = iso(new Date(Date.now() - days * 864e5))
-  const rows = await (await fetch(`https://apitempo.inmet.gov.br/estacao/${i}/${f}/${st}`)).json()
+  if (!st) throw new Error('Código da estação INMET não configurado')
+  const end = new Date(), start = new Date(end.getTime() - (days - 1) * 864e5)
+  const response = await fetch(`https://apitempo.inmet.gov.br/estacao/${iso(start)}/${iso(end)}/${st}`)
+  if (!response.ok) throw new Error(`INMET respondeu com HTTP ${response.status}`)
+  const rows = await response.json()
+  if (!Array.isArray(rows)) throw new Error('Resposta inválida da API do INMET')
   const by = {}
   for (const x of rows) {
+    if (!x || !x.DT_MEDICAO) continue
     const o = by[x.DT_MEDICAO] ??= { c: 0, t: [], u: [] }
-    o.c += +x.CHUVA || 0
-    if (x.TEM_MAX) o.t.push(+x.TEM_MAX)
-    if (x.UMD_INS) o.u.push(+x.UMD_INS)
+    const chuva = Number(x.CHUVA), tmax = Number(x.TEM_MAX), ur = Number(x.UMD_INS)
+    if (Number.isFinite(chuva)) o.c += chuva
+    if (x.TEM_MAX !== null && x.TEM_MAX !== '' && Number.isFinite(tmax)) o.t.push(tmax)
+    if (x.UMD_INS !== null && x.UMD_INS !== '' && Number.isFinite(ur)) o.u.push(ur)
   }
   return Object.entries(by).map(([data, o]) => {
     const tmax = o.t.length ? Math.max(...o.t) : 0, ur = o.u.length ? Math.round(o.u.reduce((a, b) => a + b) / o.u.length) : 0

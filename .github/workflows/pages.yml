@@ -10,7 +10,6 @@ permissions:
   pages: write
   id-token: write
 
-# O repositório usa SHA-256 no Git; o checkout precisa do mesmo formato.
 env:
   GIT_DEFAULT_HASH: sha256
 
@@ -19,17 +18,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - run: mkdir _site && git archive HEAD | tar -x -C _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - run: mkdir _site && git archive HEAD | tar -x -C _site
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
       - id: pages
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4

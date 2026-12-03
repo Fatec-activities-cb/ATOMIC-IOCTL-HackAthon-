@@ -4,7 +4,12 @@ import htm from 'htm'
 import { CITIES, itu, ituClass, mock, inmet, toXlsx } from './lib.js'
 
 const html = htm.bind(h)
-const load = () => { try { return JSON.parse(localStorage.manual || '[]') } catch { return [] } }
+const load = () => {
+  try {
+    const rows = JSON.parse(localStorage.manual || '[]')
+    return Array.isArray(rows) ? rows.filter(r => r && typeof r === 'object' && typeof r.data === 'string' && typeof r.cidade === 'string' && typeof r.fazenda === 'string' && Number.isFinite(r.chuva) && Number.isFinite(r.tmax) && Number.isFinite(r.ur) && Number.isFinite(r.itu)) : []
+  } catch { return [] }
+}
 const inp = 'rounded border border-slate-300 px-2 py-1 text-sm'
 
 const App = () => {
@@ -22,7 +27,7 @@ const App = () => {
     ;(async () => {
       const st = CITIES[city].st
       if (!useInmet || !st) { setMsg(useInmet ? 'Sem código de estação INMET configurado (lib.js) — usando mock' : ''); return setBase(fallback()) }
-      try { setBase(CITIES[city].farms.flatMap(() => []).concat(await Promise.all(CITIES[city].farms.map(fz => inmet(st, city, fz, days)))).flat()); setMsg('') }
+      try { setBase((await Promise.all(CITIES[city].farms.map(fz => inmet(st, city, fz, days)))).flat()); setMsg('') }
       catch { setMsg('INMET indisponível/CORS — usando mock'); setBase(fallback()) }
     })()
   }, [city, days, useInmet])
@@ -40,6 +45,11 @@ const App = () => {
     setManual(next); localStorage.manual = JSON.stringify(next)
   }
 
+  const exportRows = async () => {
+    try { await toXlsx(rows) }
+    catch { setMsg('Não foi possível gerar a planilha. Verifique sua conexão e tente novamente.') }
+  }
+
   const byFarm = CITIES[city].farms.map(fz => {
     const r = rows.filter(x => x.fazenda === fz)
     return { fz, total: r.reduce((a, x) => a + x.chuva, 0), ituMax: Math.max(0, ...r.map(x => x.itu)) }
@@ -54,7 +64,7 @@ const App = () => {
         <select class=${inp} value=${city} onChange=${e => setCity(e.target.value)}>${Object.keys(CITIES).map(c => html`<option>${c}</option>`)}</select>
         <select class=${inp} value=${days} onChange=${e => setDays(+e.target.value)}>${[7, 14, 30].map(d => html`<option value=${d}>${d} dias</option>`)}</select>
         <label class="text-sm"><input type="checkbox" checked=${useInmet} onChange=${e => setUseInmet(e.target.checked)} /> API INMET</label>
-        <button class="ml-auto rounded bg-emerald-700 px-3 py-1 text-sm text-white" onClick=${() => toXlsx(rows)}>Baixar planilha (.xlsx)</button>
+        <button class="ml-auto rounded bg-emerald-700 px-3 py-1 text-sm text-white" onClick=${exportRows}>Baixar planilha (.xlsx)</button>
       </div>
       ${msg && html`<p class="rounded bg-amber-100 p-2 text-sm text-amber-800">${msg}</p>`}
       <div class="grid gap-3 sm:grid-cols-2">${byFarm.map(({ fz, total, ituMax }) => { const [lb, cl] = ituClass(ituMax); return html`
