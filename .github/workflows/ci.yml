@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# O repositório usa SHA-256 no Git; o checkout precisa do mesmo formato.
+env:
+  GIT_DEFAULT_HASH: sha256
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --check app.js
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m py_compile app.py
