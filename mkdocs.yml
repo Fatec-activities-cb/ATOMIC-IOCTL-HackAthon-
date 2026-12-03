@@ -1,0 +1,57 @@
+site_name: ATOMIC IOCTL
+site_description: Documentação do projeto ATOMIC IOCTL — HackAthon Fatec
+site_url: https://fatec-activities-cb.github.io/ATOMIC-IOCTL-HackAthon-/
+repo_url: https://github.com/Fatec-activities-cb/ATOMIC-IOCTL-HackAthon-
+repo_name: Fatec-activities-cb/ATOMIC-IOCTL-HackAthon-
+edit_uri: edit/main/docs/
+copyright: AGPL-3.0-or-later · Fatec Activities CB
+
+theme:
+  name: material
+  language: pt-BR
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Mudar para tema escuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Mudar para tema claro
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+
+nav:
+  - Início: index.md
+  - Guia de desenvolvimento: guia.md
+  - API: api.md
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true

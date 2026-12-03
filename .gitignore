@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Ambiente virtual
+.venv/
+venv/
+env/
+
+# Build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Testes e cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Documentação
+site/
+
+# Editores / SO
+.idea/
+.vscode/
+.DS_Store
+
+# Ferramentas
+.ruff_cache/
+.mypy_cache/
