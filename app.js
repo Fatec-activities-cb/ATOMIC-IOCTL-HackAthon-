@@ -18,25 +18,44 @@ const erp = r => [...k(r)].reduce((a, x) => a + x.charCodeAt(0), 0) % 7 === 3 ? 
 const useRows = (days = 14) => {
   const [base, setBase] = useState([])
   const [man, setMan] = useState(() => ls('man', []))
+  const [api, setApi] = useState(() => ls('api', { on: false, st: {} }))
+  const [msg, setMsg] = useState('')
   useEffect(() => {
     ;(async () => {
       const o = []
-      for (const [c, { st, farms }] of Object.entries(CITIES))
+      let falta = 0, falha = 0
+      for (const [c, { st: s0, farms }] of Object.entries(CITIES)) {
+        const st = api.st[c] || s0
+        if (api.on && !st) falta++
         for (const fz of farms) {
           let r
-          try { r = st ? await inmet(st, c, fz, days) : null } catch {}
+          try { r = api.on && st ? await inmet(st, c, fz, days) : null } catch { falha++ }
           o.push(...(r?.length ? r : mock(c, fz, days)))
         }
+      }
       setBase(o)
+      setMsg(!api.on ? '' : `· ${falta} cidade(s) sem estação · ${falha} falha(s)/CORS → mock`)
     })()
-  }, [days])
+  }, [days, api])
   const rows = useMemo(() => {
     const m = new Map(base.map(r => [k(r), r]))
     man.forEach(r => m.set(k(r), r))
     return [...m.values()].sort((a, b) => b.data.localeCompare(a.data) || a.fazenda.localeCompare(b.fazenda))
   }, [base, man])
   const add = r => { const n = [...man, r]; setMan(n); sv('man', n) }
-  return { rows, add }
+  const set = v => { setApi(v); sv('api', v) }
+  return { rows, add, api, setApi: set, msg }
+}
+
+const Api = ({ d }) => {
+  const { api, setApi, msg } = d
+  return html`<details class="rounded-lg bg-white p-3 text-sm shadow">
+    <summary>API INMET: <b>${api.on ? 'ligada' : 'desligada (mock)'}</b> <span class="text-amber-700">${msg}</span></summary>
+    <label class="mt-2 block"><input type="checkbox" checked=${api.on} onChange=${e => setApi({ ...api, on: e.target.checked })} /> Usar INMET</label>
+    <div class="mt-2 flex flex-wrap gap-2">${Object.keys(CITIES).map(c => html`
+      <label class="text-xs">${c}<input class="${inp} ml-1 w-20" placeholder="A000" value=${api.st[c] || ''}
+        onChange=${e => setApi({ ...api, st: { ...api.st, [c]: e.target.value.trim().toUpperCase() } })} /></label>`)}</div>
+  </details>`
 }
 
 const Login = ({ on }) => {
@@ -73,6 +92,7 @@ const Campo = ({ d, u }) => {
       <select class="${inp} w-full" value=${fz} onChange=${e => setFz(e.target.value)}>${CITIES[c].farms.map(x => html`<option>${x}</option>`)}</select>
       <div class="grid grid-cols-3 gap-2">${[['chuva', 'Chuva mm'], ['tmax', 'Tmax °C'], ['ur', 'UR %']].map(([n, p]) => html`
         <input type="number" step="0.1" required placeholder=${p} class="${inp} text-lg" value=${f[n]} onInput=${e => { setOk(0); setF({ ...f, [n]: e.target.value }) }} />`)}</div>
+      ${f.tmax && f.ur ? html`<div class="text-sm">ITU calculado: ${badge(itu(+f.tmax, +f.ur))}</div>` : ''}
       <button class="${btn} w-full py-3 text-base">Enviar</button>
       ${ok ? html`<p class="text-center text-sm text-emerald-700">✓ Enviado</p>` : ''}
     </form>
@@ -88,15 +108,16 @@ const Adm = ({ d }) => {
   const tg = r => { const n = { ...ck, [k(r)]: !ck[k(r)] }; setCk(n); sv('ck', n) }
   const dv = rows.filter(r => erp(r) !== r.chuva).length
   return html`<div class="space-y-3">
+    <${Api} d=${d} />
     <div class="flex flex-wrap items-center gap-2">
       <select class=${inp} value=${c} onChange=${e => setC(e.target.value)}><option value="">Todas</option>${Object.keys(CITIES).map(x => html`<option>${x}</option>`)}</select>
       <span class="text-sm">${rows.filter(r => !ck[k(r)]).length} pendentes · <b class="text-red-600">${dv} divergentes</b></span>
       <button class="${btn} ml-auto" onClick=${() => toXlsx(rows)}>Baixar .xlsx</button>
     </div>
     <div class="overflow-x-auto rounded-lg bg-white shadow"><table class="w-full text-sm">
-      <thead class="bg-slate-100 text-left"><tr>${['Data', 'Fazenda', 'Campo mm', 'ERP mm', 'Origem', 'OK'].map(t => html`<th class="p-2">${t}</th>`)}</tr></thead>
+      <thead class="bg-slate-100 text-left"><tr>${['Data', 'Fazenda', 'Campo mm', 'ERP mm', 'ITU', 'Origem', 'OK'].map(t => html`<th class="p-2">${t}</th>`)}</tr></thead>
       <tbody>${rows.slice(0, 80).map(r => html`<tr class="border-t ${erp(r) !== r.chuva ? 'bg-red-50' : ''}">
-        <td class="p-2">${r.data}</td><td class="p-2">${r.fazenda}</td><td class="p-2">${r.chuva}</td><td class="p-2">${erp(r)}</td>
+        <td class="p-2">${r.data}</td><td class="p-2">${r.fazenda}</td><td class="p-2">${r.chuva}</td><td class="p-2">${erp(r)}</td><td class="p-2">${badge(r.itu)}</td>
         <td class="p-2 text-slate-500">${r.origem}</td><td class="p-2"><input type="checkbox" checked=${!!ck[k(r)]} onChange=${() => tg(r)} /></td></tr>`)}</tbody></table></div>
   </div>`
 }
@@ -108,6 +129,7 @@ const Gestao = ({ d }) => {
   })
   const mx = Math.max(1, ...s.map(x => x.mm))
   return html`<div class="space-y-3">
+    <${Api} d=${d} />
     <div class="flex items-center"><b>Indicadores · 14 dias</b><button class="${btn} ml-auto" onClick=${() => toXlsx(d.rows)}>Baixar .xlsx</button></div>
     <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">${s.map(x => html`
       <div class="rounded-lg bg-white p-3 shadow"><div class="font-semibold">${x.c}</div>
