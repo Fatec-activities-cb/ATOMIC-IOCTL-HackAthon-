@@ -1,53 +1,79 @@
-export const CITIES = {
-  'Piraju': { st: '', farms: ['Faz. Santa Clara', 'Faz. Três Barras'] },
-  'Capão Bonito': { st: '', farms: ['Faz. Boa Vista', 'Faz. Rio Verde'] },
-  'Tejupá': { st: '', farms: ['Faz. Esperança', 'Faz. Cachoeira'] },
-  'São Roque': { st: '', farms: ['Faz. Vale do Sol', 'Faz. Serra Azul'] },
-  'Ibiúna': { st: '', farms: ['Faz. Recanto', 'Faz. Bela Vista'] },
+export const CITIES = ['Piraju', 'Capão Bonito', 'Tejupá', 'São Roque', 'Ibiúna']
+
+export const COORDS = {
+  'Piraju': { lat: -23.1936, lon: -49.3844 },
+  'Capão Bonito': { lat: -24.0058, lon: -48.3494 },
+  'Tejupá': { lat: -23.3433, lon: -49.3747 },
+  'São Roque': { lat: -23.5292, lon: -47.1353 },
+  'Ibiúna': { lat: -23.6564, lon: -47.2225 },
 }
+
+export const REFERENCE_MODEL = 'AIFS (ECMWF)'
+export const REFERENCE_DAYS = 3
+
 // ITU (THI): 0.8*T + UR/100*(T-14.4) + 46.4
 export const itu = (t, ur) => +(0.8 * t + (ur / 100) * (t - 14.4) + 46.4).toFixed(1)
-export const ituClass = v => v < 72 ? ['Conforto', 'bg-emerald-100 text-emerald-800'] : v < 79 ? ['Alerta', 'bg-yellow-100 text-yellow-800'] : v < 84 ? ['Perigo', 'bg-orange-100 text-orange-800'] : ['Emergência', 'bg-red-100 text-red-800']
 
-const iso = d => d.toISOString().slice(0, 10)
-const seed = s => { let h = 1779033703 ^ s.length; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 3432918353); return () => (h = Math.imul(h ^ h >>> 15, 2246822507), ((h ^= h >>> 13) >>> 0) / 4294967296) }
+export const ituClass = v =>
+  v < 72 ? ['Conforto', 'bg-emerald-100 text-emerald-800'] :
+  v < 79 ? ['Alerta', 'bg-amber-100 text-amber-800'] :
+  v < 84 ? ['Perigo', 'bg-orange-100 text-orange-800'] :
+  ['Emergência', 'bg-red-100 text-red-800']
 
-export function mock(city, farm, days) {
-  const out = []
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 864e5), r = seed(city + farm + iso(d)), wet = r() > .6
-    const tmax = +(24 + r() * 11 - (wet ? 3 : 0)).toFixed(1), ur = Math.round(50 + r() * 40 + (wet ? 10 : 0))
-    out.push({ data: iso(d), cidade: city, fazenda: farm, chuva: wet ? +(r() * 38).toFixed(1) : 0, tmax, ur: Math.min(ur, 98), itu: itu(tmax, Math.min(ur, 98)), origem: 'mock' })
-  }
-  return out
+const WMO = {
+  0: 'Céu limpo', 1: 'Predomínio de sol', 2: 'Parcialmente nublado', 3: 'Nublado',
+  45: 'Nevoeiro', 48: 'Nevoeiro com geada',
+  51: 'Garoa leve', 53: 'Garoa', 55: 'Garoa forte',
+  61: 'Chuva leve', 63: 'Chuva', 65: 'Chuva forte',
+  66: 'Chuva congelante', 67: 'Chuva congelante forte',
+  71: 'Neve leve', 73: 'Neve', 75: 'Neve forte',
+  80: 'Pancadas leves', 81: 'Pancadas', 82: 'Pancadas fortes',
+  95: 'Trovoada', 96: 'Trovoada com granizo', 99: 'Trovoada forte com granizo',
+}
+export const weatherText = code => WMO[code] ?? '—'
+
+export const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-// INMET: horário -> diário. Pode falhar por CORS; o app cai para mock.
-export async function inmet(st, city, farm, days) {
-  if (!st) throw new Error('Código da estação INMET não configurado')
-  const end = new Date(), start = new Date(end.getTime() - (days - 1) * 864e5)
-  const response = await fetch(`https://apitempo.inmet.gov.br/estacao/${iso(start)}/${iso(end)}/${st}`)
-  if (!response.ok) throw new Error(`INMET respondeu com HTTP ${response.status}`)
-  const rows = await response.json()
-  if (!Array.isArray(rows)) throw new Error('Resposta inválida da API do INMET')
-  const by = {}
-  for (const x of rows) {
-    if (!x || !x.DT_MEDICAO) continue
-    const o = by[x.DT_MEDICAO] ??= { c: 0, t: [], u: [] }
-    const chuva = Number(x.CHUVA), tmax = Number(x.TEM_MAX), ur = Number(x.UMD_INS)
-    if (Number.isFinite(chuva)) o.c += chuva
-    if (x.TEM_MAX !== null && x.TEM_MAX !== '' && Number.isFinite(tmax)) o.t.push(tmax)
-    if (x.UMD_INS !== null && x.UMD_INS !== '' && Number.isFinite(ur)) o.u.push(ur)
-  }
-  return Object.entries(by).map(([data, o]) => {
-    const tmax = o.t.length ? Math.max(...o.t) : 0, ur = o.u.length ? Math.round(o.u.reduce((a, b) => a + b) / o.u.length) : 0
-    return { data, cidade: city, fazenda: farm, chuva: +o.c.toFixed(1), tmax, ur, itu: itu(tmax, ur), origem: 'INMET' }
+// Open-Meteo é usada apenas como referência macro, somente leitura.
+// Nenhum dado do produtor passa por aqui e nada é salvo.
+export async function reference(city, days = REFERENCE_DAYS) {
+  const c = COORDS[city]
+  if (!c) throw new Error('Cidade desconhecida')
+  const params = new URLSearchParams({
+    latitude: c.lat,
+    longitude: c.lon,
+    daily: 'temperature_2m_max,precipitation_sum',
+    hourly: 'relative_humidity_2m',
+    current: 'temperature_2m,relative_humidity_2m,precipitation,weather_code',
+    forecast_days: days,
+    timezone: 'auto',
+    models: 'ecmwf_aifs025_single',
   })
-}
+  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`)
+  const data = await response.json()
+  if (!response.ok || data.error) throw new Error(data.reason || `Open-Meteo HTTP ${response.status}`)
 
-export async function toXlsx(rows) {
-  const X = await import('https://esm.sh/xlsx@0.18.5')
-  const wb = X.utils.book_new()
-  X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows.map(r => ({ Data: r.data, Cidade: r.cidade, Fazenda: r.fazenda, 'Chuva (mm)': r.chuva, 'Tmax (°C)': r.tmax, 'UR (%)': r.ur, ITU: r.itu, Origem: r.origem }))), 'Pluviometria')
-  X.writeFile(wb, `pluviometria-goes-${iso(new Date())}.xlsx`)
+  const humByDay = {}
+  const times = data.hourly?.time ?? []
+  const hums = data.hourly?.relative_humidity_2m ?? []
+  times.forEach((t, i) => { (humByDay[t.slice(0, 10)] ??= []).push(hums[i]) })
+  const avg = a => a?.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0
+
+  const daily = data.daily
+  if (!daily?.time?.length) throw new Error('Open-Meteo sem previsão')
+  const rows = daily.time.map((date, i) => {
+    const tmax = +(daily.temperature_2m_max[i] ?? 0)
+    const ur = avg(humByDay[date]) || data.current?.relative_humidity_2m || 0
+    return {
+      data: date,
+      chuva: +(daily.precipitation_sum[i] ?? 0).toFixed(1),
+      tmax,
+      ur,
+      itu: itu(tmax, ur),
+    }
+  })
+  return { rows, current: data.current, today: rows[0] }
 }
