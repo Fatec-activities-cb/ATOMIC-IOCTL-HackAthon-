@@ -1,6 +1,20 @@
 # Goés Agricultura · Monitor Pluviométrico
 
-Protótipo estático para registrar chuva, temperatura e umidade por fazenda, acompanhar indicadores e exportar leituras para Excel. A aplicação roda no navegador, sem backend. Os dados de demonstração são mockados; a integração com o INMET só funciona quando um código de estação for configurado em `lib.js`.
+Protótipo estático para registrar chuva, temperatura e umidade por fazenda, acompanhar indicadores e exportar leituras para Excel. A aplicação roda no navegador, sem backend. Os dados de demonstração são mockados; a integração com o INMET só funciona quando um código de estação for configurado em `js/lib.js`.
+
+## Estrutura
+
+```text
+index.html          ponto de entrada
+js/app.js           interface, perfis e estado
+js/lib.js           cidades, ITU, mock, INMET e XLSX
+assets/             telas e apresentação
+app.py              servidor estático local
+```
+
+Telas: [Login](assets/login.png) · [Campo](assets/campo.png) · [Retaguarda](assets/retaguarda.png) · [Gestão](assets/gestao.png)
+
+Apresentação: [PDF](assets/apresentacao.pdf)
 
 ## Perfis e funcionalidades
 
@@ -49,8 +63,8 @@ flowchart LR
 flowchart TB
     browser["Navegador"]
     index["index.html<br/>importmap e ponto de montagem"]
-    app["app.js<br/>interface, perfis e estado"]
-    lib["lib.js<br/>cidades, ITU, mock e integrações"]
+    app["js/app.js<br/>interface, perfis e estado"]
+    lib["js/lib.js<br/>cidades, ITU, mock e integrações"]
     storage[("localStorage<br/>perfil, leituras e conferências")]
     inmet["API INMET"]
     xlsx["xlsx via esm.sh"]
@@ -121,8 +135,8 @@ classDiagram
 ```mermaid
 sequenceDiagram
     actor Usuario
-    participant App as app.js / useRows
-    participant Lib as lib.js
+    participant App as js/app.js / useRows
+    participant Lib as js/lib.js
     participant INMET as API INMET
     participant LS as localStorage
 
@@ -197,5 +211,5 @@ flowchart LR
     artifact --> deploy["Deploy no GitHub Pages"]
     deploy --> site["Navegador carrega index.html"]
     site --> cdn["CDNs externos<br/>Preact, HTM e Tailwind"]
-    site --> modules["app.js e lib.js"]
+    site --> modules["js/app.js e js/lib.js"]
 ```
